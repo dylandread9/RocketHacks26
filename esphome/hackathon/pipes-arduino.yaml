@@ -1,0 +1,111 @@
+esphome:
+  name: pipes-satellite
+  friendly_name: Pipes Satellite
+
+esp32:
+  board: esp32-s3-devkitc-1
+  framework:
+    type: esp-idf
+
+logger:
+  level: INFO
+
+api:
+  encryption:
+    key: "Q2pT4KFkE5u0jM/gNlQpwAxF2xWkJB5yVQfYlGYWwQQ="
+
+ota:
+  - platform: esphome
+    password: "20b0f5a92a98cfa120bcfeea97549331"
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "Pipes-Satellite Fallback Hotspot"
+    password: "ltsB7Rx6e6EL"
+
+captive_portal:
+
+# Keep this off at first if memory is tight.
+# If music stutters after PSRAM is working, try removing this block.
+network:
+  enable_high_performance: false
+
+# Try quad first on a 2MB S3 board.
+# If PSRAM fails to initialize, change quad -> octal.
+psram:
+  mode: quad
+  speed: 80MHz
+  ignore_not_found: false
+
+substitutions:
+  i2s_lrclk: GPIO5
+  i2s_bclk: GPIO4
+  spk: GPIO6
+
+light:
+  - platform: esp32_rmt_led_strip
+    name: "Onboard LED"
+    pin: GPIO21
+    chipset: WS2812
+    num_leds: 1
+    rgb_order: GRB
+
+i2s_audio:
+  - id: i2s_bus
+    i2s_lrclk_pin: ${i2s_lrclk}
+    i2s_bclk_pin: ${i2s_bclk}
+    use_legacy: false
+
+speaker:
+  - platform: i2s_audio
+    id: speaker_out
+    i2s_audio_id: i2s_bus
+    dac_type: external
+    i2s_dout_pin: ${spk}
+    channel: mono
+    sample_rate: 22050
+    bits_per_sample: 16bit
+    buffer_duration: 150ms
+
+  - platform: mixer
+    id: speaker_mixer_main
+    output_speaker: speaker_out
+    source_speakers:
+      - id: announcement_spk_mixer_input
+        buffer_duration: 100ms
+      - id: media_spk_mixer_input
+        buffer_duration: 100ms
+
+  - platform: resampler
+    id: media_spk_resampling_input
+    output_speaker: media_spk_mixer_input
+
+  - platform: resampler
+    id: announcement_spk_resampling_input
+    output_speaker: announcement_spk_mixer_input
+
+media_player:
+  - platform: speaker
+    name: "esp_speaker"
+    id: media_player_speaker
+    buffer_size: 40000
+    codec_support_enabled: true
+    task_stack_in_psram: true
+    volume_initial: 70%
+
+    announcement_pipeline:
+      speaker: announcement_spk_resampling_input
+      format: WAV
+      sample_rate: 16000
+      num_channels: 1
+
+    media_pipeline:
+      speaker: media_spk_resampling_input
+      format: FLAC
+      sample_rate: 22050
+      num_channels: 1
+
+    on_play:
+      - logger.log: "Media playing!"

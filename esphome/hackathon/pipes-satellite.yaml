@@ -1,0 +1,105 @@
+esphome:
+  name: pipes-satellite
+  friendly_name: Pipes Satellite
+
+esp32:
+  board: esp32-s3-devkitc-1
+  framework:
+    type: esp-idf
+
+# Enable logging
+logger:
+
+# Enable Home Assistant API
+api:
+  encryption:
+    key: "Q2pT4KFkE5u0jM/gNlQpwAxF2xWkJB5yVQfYlGYWwQQ="
+
+ota:
+  - platform: esphome
+    password: "20b0f5a92a98cfa120bcfeea97549331"
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+  # Enable fallback hotspot (captive portal) in case wifi connection fails
+  ap:
+    ssid: "Pipes-Satellite Fallback Hotspot"
+    password: "ltsB7Rx6e6EL"
+
+captive_portal:
+    
+light:
+  - platform: esp32_rmt_led_strip
+    name: "Onboard LED"
+    pin: GPIO21
+    chipset: WS2812
+    num_leds: 1
+    rgb_order: GRB
+
+substitutions:
+  i2s_lrclk: GPIO5
+  i2s_bclk: GPIO4
+  i2s_dout: GPIO6
+
+i2s_audio:
+  - id: i2s_audio_bus
+    i2s_lrclk_pin: ${i2s_lrclk}
+    i2s_bclk_pin: ${i2s_bclk}
+
+speaker:
+  - platform: i2s_audio
+    id: speaker_out
+    i2s_audio_id: i2s_audio_bus
+    dac_type: external
+    i2s_dout_pin: ${i2s_dout}
+    sample_rate: 48000
+    bits_per_sample: 16bit
+    channel: stereo
+    buffer_duration: 100ms
+    timeout: 500ms
+
+  - platform: mixer
+    id: mixer_speaker_id
+    output_speaker: speaker_out
+    source_speakers:
+      - id: announcement_spk_mixer_input
+      - id: media_spk_mixer_input
+
+  - platform: resampler
+    id: media_spk_resampling_input
+    output_speaker: media_spk_mixer_input
+
+  - platform: resampler
+    id: announcement_spk_resampling_input
+    output_speaker: announcement_spk_mixer_input
+
+media_player:
+  - platform: speaker
+    name: "Pipes Speaker"
+    id: pipes_speaker
+
+    media_pipeline:
+      speaker: media_spk_resampling_input
+      format: FLAC
+      sample_rate: 48000
+      num_channels: 1
+
+    announcement_pipeline:
+      speaker: announcement_spk_resampling_input
+      format: FLAC
+      sample_rate: 48000
+      num_channels: 1
+
+    buffer_size: 100000
+    codec_support_enabled: true
+    volume_initial: 80%
+    volume_increment: 5%
+
+    on_play:
+      - logger.log: "Audio playing"
+    on_pause:
+      - logger.log: "Audio paused"
+    on_idle:
+      - logger.log: "Audio idle"

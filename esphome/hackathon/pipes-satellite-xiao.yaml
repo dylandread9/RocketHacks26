@@ -1,0 +1,62 @@
+esphome:
+  name: pipes-satellite-xiao
+  friendly_name: Pipes Satellite XIAO
+
+esp32:
+  board: seeed_xiao_esp32s3
+  framework:
+    type: esp-idf
+
+api:
+  encryption:
+    key: "cJtkim1QqkBQSpcF4umrJfUDf+S24h7Knq8s2RHM9eU="
+
+ota:
+  - platform: esphome
+    password: "18e7a9d745ba8763ccc49d66428a98d8"
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "Pipes-Satellite Fallback Hotspot"
+    password: "ltsB7Rx6e6EL"
+
+captive_portal:
+
+logger:
+  level: INFO
+
+substitutions:
+  i2s_lrclk: GPIO5
+  i2s_bclk: GPIO4
+  spk: GPIO6
+
+i2s_audio:
+  - id: i2s_bus
+    i2s_lrclk_pin: ${i2s_lrclk}
+    i2s_bclk_pin: ${i2s_bclk}
+    use_legacy: false
+
+speaker:
+  - platform: i2s_audio
+    id: speaker_out
+    i2s_audio_id: i2s_bus
+    dac_type: external
+    i2s_dout_pin: ${spk}
+    channel: mono
+    sample_rate: 16000
+    bits_per_sample: 16bit
+
+media_player:
+  - platform: speaker
+    name: "esp_speaker"
+    id: media_player_speaker
+    buffer_size: 20000
+    codec_support_enabled: false
+    volume_initial: 100%
+    announcement_pipeline:
+      speaker: speaker_out
+      format: WAV
+      sample_rate: 16000
+      num_channels: 1
